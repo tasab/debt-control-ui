@@ -1,6 +1,5 @@
 import { LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { AmountBlock } from '@/components/money/Amount'
 import { BalanceChart } from '@/components/money/BalanceChart'
@@ -25,54 +24,19 @@ export default function Profile() {
             {user?.displayName}
           </h1>
           <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
-          {user?.rating && (
-            <Badge variant="secondary" className="mt-1.5">
-              Рейтинг {user.rating.grade}
-            </Badge>
-          )}
         </div>
       </div>
 
-
       {summary.data && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Card>
-            <CardContent className="px-4 py-5">
-              <AmountBlock
-                label="Чиста вартість"
-                value={summary.data.netWorth}
-                currency={summary.data.baseCurrency}
-              />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="px-4 py-5">
-              <AmountBlock
-                label="На гаманцях"
-                value={summary.data.wallets}
-                currency={summary.data.baseCurrency}
-              />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="px-4 py-5">
-              <AmountBlock
-                label="Вкладено"
-                value={summary.data.invested}
-                currency={summary.data.baseCurrency}
-              />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="px-4 py-5">
-              <AmountBlock
-                label="Винен учасникам"
-                value={summary.data.borrowed}
-                currency={summary.data.baseCurrency}
-              />
-            </CardContent>
-          </Card>
-        </div>
+        <Card>
+          <CardContent className="px-4 py-5">
+            <AmountBlock
+              label="Усього"
+              value={summary.data.netWorth}
+              currency={summary.data.baseCurrency}
+            />
+          </CardContent>
+        </Card>
       )}
 
       <BalanceChart title="Динаміка балансу" defaultRange="90" />

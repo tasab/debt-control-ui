@@ -29,8 +29,8 @@ export const handlers = [
     const query = new URL(request.url).searchParams.get('q') ?? ''
     return HttpResponse.json(
       [
-        { id: 'usr_maria', displayName: 'Марія Підприємець', hint: 'ma••••••@debt.local' },
-        { id: 'usr_petro', displayName: 'Петро Інвестор', hint: 'pe••••@debt.local' },
+        { id: 'usr_maria', displayName: 'Марія Шевчук', hint: 'ma••••••@debt.local' },
+        { id: 'usr_petro', displayName: 'Петро Бондар', hint: 'pe••••@debt.local' },
       ].filter((user) => user.displayName.toLowerCase().includes(query.toLowerCase())),
     )
   }),
@@ -86,10 +86,13 @@ export const handlers = [
     return HttpResponse.json({ transactionId: 'txn_fx' }, { status: 201 })
   }),
 
-  http.get(api('/businesses/me'), () => fail(404, 'NOT_FOUND', 'Бізнес-профіль не знайдено')),
   http.get(api('/stats/balance-history'), () => HttpResponse.json([])),
 
   http.get(api('/admin/users'), () => HttpResponse.json(fixtures.adminUsers)),
+  http.post(api('/admin/users'), async ({ request }) => {
+    const { displayName } = await request.json()
+    return HttpResponse.json({ id: 'usr_new', displayName }, { status: 201 })
+  }),
   http.get(api('/admin/users/:id/adjustments'), () => HttpResponse.json(fixtures.adminAdjustments)),
   http.post(api('/admin/users/:id/adjustments'), async ({ request }) => {
     const body = await request.json()

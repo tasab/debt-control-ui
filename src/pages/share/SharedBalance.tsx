@@ -77,8 +77,6 @@ function Balance({ data }) {
           )}
         </div>
 
-        {/* Розклад суми. Без нього людина, яка віддала все в бізнес, бачить
-            велике число й порожнечу під ним — і не розуміє, звідки воно. */}
         <Breakdown rows={rows} />
       </section>
 
@@ -107,57 +105,26 @@ function Balance({ data }) {
  * Гроші лежать у тих валютах, у яких лежать, і «скільки там доларів» — саме
  * те питання, заради якого посилання й відкривають; зведена гривня на нього
  * не відповідає.
- *
- * Під кожним рядком сказано, де ці гроші: на гаманці, у бізнесі чи це борг
- * перед учасниками. Частини друкуються лише тоді, коли їх більше однієї —
- * інакше рядок просто повторював би сам себе.
  */
 function Breakdown({ rows }) {
   if (rows.length === 0) return null
 
   return (
     <ul className="divide-y">
-      {rows.map((row) => {
-        const parts = [
-          { label: 'на гаманці', value: row.wallets },
-          { label: 'у бізнесі', value: row.invested },
-          { label: 'борг перед учасниками', value: row.borrowed, negative: true },
-        ].filter((part) => part.value && part.value !== '0')
-
-        return (
-          <li key={row.currency} className="flex items-start justify-between gap-3 px-5 py-3">
-            <div className="min-w-0">
-              <span className="flex items-center gap-2 text-sm font-medium">
-                <Flag code={row.currency} />
-                {row.currency}
-              </span>
-              {parts.length > 1 && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {parts.map((part, index) => (
-                    <span key={part.label}>
-                      {index > 0 && ' · '}
-                      {part.label}{' '}
-                      <Amount
-                        value={part.negative ? `-${part.value}` : part.value}
-                        currency={row.currency}
-                        size="sm"
-                        showCurrency={false}
-                      />
-                    </span>
-                  ))}
-                </p>
-              )}
-            </div>
-            <Amount
-              value={row.total}
-              currency={row.currency}
-              showCurrency={false}
-              colored={row.total.startsWith('-')}
-              className="shrink-0 font-medium"
-            />
-          </li>
-        )
-      })}
+      {rows.map((row) => (
+        <li key={row.currency} className="flex items-center justify-between gap-3 px-5 py-3">
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <Flag code={row.currency} />
+            {row.currency}
+          </span>
+          <Amount
+            value={row.total}
+            currency={row.currency}
+            showCurrency={false}
+            className="shrink-0 font-medium"
+          />
+        </li>
+      ))}
     </ul>
   )
 }

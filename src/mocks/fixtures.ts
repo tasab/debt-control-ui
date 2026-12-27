@@ -11,13 +11,10 @@ export const currencies = [
 ]
 
 export const me = {
-  id: 'usr_investor',
-  email: 'investor@debt.local',
-  displayName: 'Олекса Інвестор',
-  capabilities: ['invest'],
+  id: 'usr_oleksa',
+  email: 'oleksa@debt.local',
+  displayName: 'Олекса Коваль',
   isAdmin: false,
-  rating: null,
-  businessId: null,
 }
 
 export const wallets = [
@@ -26,16 +23,14 @@ export const wallets = [
   { currency: 'EUR', available: '0', held: '0', total: '0' },
 ]
 
-// Адмінський список учасників: усі валюти, включно з тими, що на нулі.
+// Адмінський список людей: усі валюти, включно з тими, що на нулі.
 export const adminUsers = {
   items: [
     {
-      id: 'usr_investor',
-      email: 'investor@debt.local',
-      displayName: 'Олекса Інвестор',
-      capabilities: ['invest'],
+      id: 'usr_oleksa',
+      email: 'oleksa@debt.local',
+      displayName: 'Олекса Коваль',
       isAdmin: false,
-      businessName: null,
       wallets: [
         { currency: 'UAH', available: '48750000', held: '10000000', total: '58750000' },
         { currency: 'USD', available: '243900', held: '0', total: '243900' },
@@ -43,12 +38,10 @@ export const adminUsers = {
       ],
     },
     {
-      id: 'usr_business',
-      email: 'business@debt.local',
-      displayName: 'Марія Підприємець',
-      capabilities: ['borrow'],
+      id: 'usr_maria',
+      email: 'maria@debt.local',
+      displayName: 'Марія Шевчук',
       isAdmin: false,
-      businessName: 'Кав’ярня «Друга Хвиля»',
       wallets: [
         { currency: 'UAH', available: '1200000', held: '0', total: '1200000' },
         { currency: 'USD', available: '0', held: '0', total: '0' },
@@ -114,74 +107,7 @@ export const rates = [
   { code: 'EUR', bid: '44.600000', sell: '45.600000', observedAt: '2026-07-25T09:00:00Z', isStale: true },
 ]
 
-export const requests = {
-  items: [
-    {
-      id: 'req_1',
-      business: { id: 'biz_1', name: 'Кав’ярня «Друга Хвиля»', rating: { grade: 'A', score: 82 } },
-      currency: 'UAH',
-      amountTarget: '50000000',
-      amountFunded: '31000000',
-      fundedBps: 6200,
-      rateAnnualBps: 1800,
-      termDays: 180,
-      repaymentType: 'bullet',
-      minTicket: '1000000',
-      minFillBps: 5000,
-      purpose: 'Обладнання для другої точки',
-      status: 'open',
-      expiresAt: '2026-08-10T23:59:59Z',
-      createdAt: '2026-07-18T12:00:00Z',
-      investorCount: 4,
-    },
-    {
-      id: 'req_2',
-      business: { id: 'biz_2', name: 'Пекарня «Тепло»', rating: { grade: 'C', score: 51 } },
-      currency: 'UAH',
-      amountTarget: '20000000',
-      amountFunded: '2000000',
-      fundedBps: 1000,
-      rateAnnualBps: 2400,
-      termDays: 90,
-      repaymentType: 'interest_only_flex',
-      minTicket: '500000',
-      minFillBps: 5000,
-      purpose: 'Оборотні кошти',
-      status: 'open',
-      expiresAt: '2026-08-02T23:59:59Z',
-      createdAt: '2026-07-22T12:00:00Z',
-      investorCount: 1,
-    },
-    // Безстрокова заявка: termDays === null, дати погашення немає.
-    {
-      id: 'req_3',
-      business: { id: 'biz_3', name: 'Майстерня «Верстат»', rating: { grade: 'B', score: 68 } },
-      currency: 'UAH',
-      amountTarget: '12000000',
-      amountFunded: '0',
-      fundedBps: 0,
-      rateAnnualBps: 1500,
-      termDays: null,
-      repaymentType: 'interest_only_flex',
-      minTicket: '500000',
-      minFillBps: 5000,
-      purpose: 'Постійна оборотка без дати повернення',
-      status: 'open',
-      expiresAt: '2026-08-15T23:59:59Z',
-      createdAt: '2026-07-24T12:00:00Z',
-      investorCount: 0,
-    },
-  ],
-  nextCursor: null,
-}
-
 export const summary = {
   baseCurrency: 'UAH',
-  wallets: '48750000',
-  held: '10000000',
-  lent: '15000000',
-  accrued: '320000',
-  overdue: '0',
-  borrowed: '0',
-  netWorth: '74070000',
+  netWorth: '68750000',
 }

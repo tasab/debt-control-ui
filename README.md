@@ -1,8 +1,10 @@
 # debt-control-ui
 
-Frontend for the P2P lending platform: React 19 + Vite + Tailwind v4 + shadcn/ui +
+Frontend for Debt Control — who holds how much money, with full history: React 19 + Vite + Tailwind v4 + shadcn/ui +
 TanStack Query + React Router + Zod + Recharts.
-Plans live in `docs/` (`PLATFORM_PLAN.md` — concept, `CLIENT_PLAN.md` — this stack).
+
+The business module has been removed; the plans in `docs/` describe that earlier,
+larger scope and are kept for reference only.
 
 ## Run
 
@@ -20,8 +22,7 @@ VITE_USE_MOCKS=1 npm run dev
 
 MSW handlers in `src/mocks/` are written against the API contract
 (`docs/SERVER_PLAN.md` §2 in the server repo) and cover the error codes the UI
-handles — `INSUFFICIENT_FUNDS`, `QUOTE_EXPIRED`, `BELOW_MIN_TICKET`,
-`OVERFUNDED` — so error states are built against something real.
+handles — `INSUFFICIENT_FUNDS`, `QUOTE_EXPIRED` — so error states are built against something real.
 
 ## Test
 
@@ -49,8 +50,8 @@ src/
   lib/api/            fetch wrapper (cookies, Idempotency-Key, error shape) + endpoints
   lib/hooks/          TanStack Query hooks, one place for cache keys
   lib/auth.jsx        session context
-  components/money/   Amount · AmountInput · CurrencySelect · StatusBadge · RequestCard
-  components/layout/  AppShell (nav from capabilities) · empty/error/skeleton states
-  pages/              auth · wallet · market · invest · business · profile
+  components/money/   Amount · AmountInput · CurrencySelect
+  components/layout/  AppShell · empty/error/skeleton states
+  pages/              auth · wallet · admin · profile · share
   mocks/              MSW handlers + fixtures
 ```

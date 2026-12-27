@@ -13,7 +13,6 @@ import Wallet from '@/pages/wallet/Wallet.tsx'
 import Transfer from '@/pages/wallet/Transfer.tsx'
 import Convert from '@/pages/wallet/Convert.tsx'
 import History, { TransactionDetail } from '@/pages/wallet/History.tsx'
-import Business from '@/pages/business/Business.tsx'
 import Profile from '@/pages/profile/Profile.tsx'
 import Admin from '@/pages/admin/Admin.tsx'
 import RatesPage from '@/pages/admin/Rates.tsx'
@@ -62,14 +61,10 @@ export default function App() {
                 <Route path="/history" element={<History />} />
                 <Route path="/history/:id" element={<TransactionDetail />} />
 
-                {/* Capability routing is navigation only — the server enforces
-                    access on every endpoint regardless (PLATFORM_PLAN §8). */}
+                {/* Старі закладки на розділ, якого більше немає. */}
+                <Route path="/business" element={<Navigate to="/" replace />} />
 
-                <Route element={<RequireCapability capability="borrow" />}>
-                  <Route path="/business" element={<Business />} />
-                </Route>
-
-                {/* Так само лише навігація: сервер перевіряє isAdmin на кожному
+                {/* Лише навігація: сервер перевіряє isAdmin на кожному
                     ендпоінті /admin/* незалежно від того, що показує клієнт. */}
                 <Route element={<RequireAdmin />}>
                   <Route path="/admin" element={<Admin />} />
@@ -102,12 +97,6 @@ function PublicOnly({ children }) {
   if (isLoading) return <BootSkeleton />
   if (isAuthenticated) return <Navigate to={landingFor(user)} replace />
   return children
-}
-
-function RequireCapability({ capability }) {
-  const { can, user } = useAuth()
-  if (!can(capability)) return <Navigate to={landingFor(user)} replace />
-  return <Outlet />
 }
 
 function RequireAdmin() {

@@ -11,18 +11,6 @@ export const keys = {
   transactions: (filters) => ['transactions', filters],
   transaction: (id) => ['transaction', id],
   rates: ['fx', 'rates'],
-  business: ['business', 'me'],
-  dashboard: (params) => ['business', 'dashboard', params],
-  registers: ['business', 'registers'],
-  countSheet: ['business', 'count-sheet'],
-  cashCounts: ['business', 'cash-counts'],
-  monthly: (params) => ['business', 'monthly', params],
-  businessHistory: ['business', 'history'],
-  capitalEdits: (currency) => ['business', 'capital-edits', currency],
-  members: ['business', 'members'],
-  contributions: ['business', 'contributions'],
-  memberships: ['memberships'],
-  businessProfile: (id) => ['business', id],
   summary: ['stats', 'summary'],
   balanceHistory: (params) => ['stats', 'history', params],
   adminUsers: (query) => ['admin', 'users', query],
@@ -33,7 +21,7 @@ export const keys = {
 }
 
 /** Anything that moved money invalidates all of it — cheap and never stale. */
-const MONEY_KEYS = [['wallets'], ['transactions'], ['stats'], ['business'], ['memberships'], ['admin'], ['fx']]
+const MONEY_KEYS = [['wallets'], ['transactions'], ['stats'], ['admin'], ['fx']]
 
 // `invalidate` — для мутацій, які нічого не рухають у журналі (посилання на
 // баланс): скидати весь грошовий кеш заради списку посилань немає сенсу, а
@@ -177,179 +165,6 @@ export const useExecuteQuote = () =>
     success: 'Конвертацію виконано',
   })
 
-// ─── Business ───────────────────────────────────────────────────────────────
-
-export const useBusiness = (enabled = true) =>
-  useQuery({ queryKey: keys.business, queryFn: apis.business.me, enabled, retry: false })
-
-/** `displayCurrency` міняє лише подання — сервер рахує, клієнт не конвертує. */
-export const useDashboard = (displayCurrency, enabled = true) => {
-  const params = displayCurrency ? { in: displayCurrency } : undefined
-  return useQuery({
-    queryKey: keys.dashboard(displayCurrency ?? null),
-    queryFn: () => apis.business.dashboard(params),
-    enabled,
-    // Валюта показу міняється туди-сюди; попередній підсумок лишається на
-    // екрані замість того, щоб блимати скелетоном на кожен клік.
-    placeholderData: (previous) => previous,
-  })
-}
-
-export const useRegisters = (enabled = true) =>
-  useQuery({ queryKey: keys.registers, queryFn: apis.business.registers, enabled })
-
-export const useBusinessProfile = (id) =>
-  useQuery({ queryKey: keys.businessProfile(id), queryFn: () => apis.business.profile(id), enabled: !!id })
-
-export const useCreateBusiness = () =>
-  useMoneyMutation(apis.business.create, { success: 'Бізнес-профіль створено' })
-
-export const useCreateRegister = () =>
-  useMoneyMutation(apis.business.createRegister, { success: 'Касу створено' })
-
-export const useUpdateRegister = () =>
-  useMoneyMutation(({ id, body }) => apis.business.updateRegister(id, body))
-
-export const useDeleteRegister = () =>
-  useMoneyMutation(apis.business.deleteRegister, { success: 'Касу закрито' })
-
-export const useSetStartingCapital = () =>
-  useMoneyMutation(apis.business.setStartingCapital, { success: 'Стартовий капітал збережено' })
-
-/** Правки «Мого капіталу» у валюті показу — для історії поруч із внесками. */
-export const useStartingCapitalHistory = (displayCurrency) =>
-  useQuery({
-    queryKey: keys.capitalEdits(displayCurrency ?? null),
-    queryFn: () =>
-      apis.business.startingCapitalHistory(displayCurrency ? { in: displayCurrency } : undefined),
-  })
-
-/** Відкотити останню правку «Мого капіталу». */
-export const useCancelStartingCapital = () =>
-  useMoneyMutation((id) => apis.business.cancelStartingCapital(id), {
-    success: 'Правку капіталу скасовано',
-  })
-
-export const useMoveFunds = () =>
-  useMoneyMutation(({ body, key }) => apis.business.move(body, keyOption(key)), {
-    success: 'Кошти переміщено',
-  })
-
-// ─── Вечірній перерахунок ───────────────────────────────────────────────────
-
-export const useCountSheet = (enabled = true) =>
-  useQuery({ queryKey: keys.countSheet, queryFn: apis.business.countSheet, enabled })
-
-export const useCashCounts = (enabled = true) =>
-  useQuery({ queryKey: keys.cashCounts, queryFn: apis.business.cashCounts, enabled })
-
-/** Названий рух грошей із каси: витрата або вилучення власником. */
-export const useSpend = () =>
-  useMoneyMutation(({ body, key }) => apis.business.spend(body, keyOption(key)), {
-    success: (_data, variables) =>
-      ({ draw: 'Вилучення записано', capital: 'Внесок записано' })[variables.body.kind] ??
-      'Витрату записано',
-  })
-
-/** Скасувати власний внесок або вилучення. */
-export const useCancelOwnerMove = () =>
-  useMoneyMutation((id) => apis.business.cancelOwnerMove(id), { success: 'Запис скасовано' })
-
-export const useMonthly = (params = {}) =>
-  useQuery({ queryKey: keys.monthly(params), queryFn: () => apis.business.monthly(params) })
-
-/** Графік прибутку: точка на кожну подію, яка його змінила. */
-export const useProfitSeries = (params = {}) =>
-  useQuery({
-    queryKey: ['business', 'profit-series', params],
-    queryFn: () => apis.business.profitSeries(params),
-  })
-
-/** Уся стрічка рухів грошей бізнесу — з журналу проводок. */
-export const useBusinessHistory = (enabled = true) =>
-  useQuery({ queryKey: keys.businessHistory, queryFn: apis.business.history, enabled })
-
-/** Виправлення помилкового закриття — сторно, а не правка на місці. */
-export const useReverseCashCount = () =>
-  useMoneyMutation(apis.business.reverseCashCount, { success: 'Перерахунок скасовано' })
-
-// ─── Учасники ───────────────────────────────────────────────────────────────
-
-export const useMembers = (enabled = true) =>
-  useQuery({ queryKey: keys.members, queryFn: apis.business.members, enabled })
-
-/** Історія того, що зайшло в бізнес від учасників — лише читання. */
-export const useContributions = (enabled = true) =>
-  useQuery({ queryKey: keys.contributions, queryFn: apis.business.contributions, enabled })
-
-export const useInviteMember = () =>
-  useMoneyMutation(apis.business.invite, { success: 'Запрошення надіслано' })
-
-/** Завершення участі виплачує решту боргу готівкою — тост каже, чи було що. */
-export const useEndMembership = () =>
-  useMoneyMutation(apis.business.endMembership, {
-    success: (data) =>
-      data.returned?.length > 0
-        ? 'Участь завершено, кошти видано з каси'
-        : 'Участь завершено',
-  })
-
-/** Прибрати картку зі списку. Рядок і його рахунки в журналі лишаються. */
-// Власник заплатив за учасника зі своїх: борг меншає, капітал власника росте.
-export const usePayForMember = () =>
-  useMoneyMutation(
-    ({ id, body, key }) => apis.business.payForMember(id, body, keyOption(key)),
-    { success: 'Записано: борг зменшено, ваш капітал зріс' },
-  )
-
-// Правка боргу перед учасником власником — як в адмінці, різниця в прибуток.
-export const useAdjustMember = () =>
-  useMoneyMutation(
-    ({ id, body, key }) => apis.business.adjustMember(id, body, keyOption(key)),
-    { success: 'Борг учасника змінено' },
-  )
-
-export const useHideMember = () =>
-  useMoneyMutation(apis.business.hideMember, { success: 'Учасника прибрано зі списку' })
-
-export const useSetMemberRate = () =>
-  useMoneyMutation(({ id, body }) => apis.business.setMemberRate(id, body), {
-    success: 'Ставку оновлено',
-  })
-
-// Сторона інвестора.
-
-export const useMemberships = () =>
-  useQuery({ queryKey: keys.memberships, queryFn: apis.memberships.list })
-
-export const useAcceptInvite = () =>
-  useMoneyMutation(({ id, body }) => apis.memberships.accept(id, body), {
-    success: (data) =>
-      data.swept?.length > 0
-        ? 'Участь підтверджено — ваші кошти передано бізнесу'
-        : 'Участь підтверджено. На гаманці не було коштів, тож передавати не було чого',
-  })
-
-export const useDeclineInvite = () =>
-  useMoneyMutation(apis.memberships.decline, { success: 'Запрошення відхилено' })
-
-/** Зняття: гроші видає власник з каси, додаток фіксує зменшення боргу. */
-export const useWithdraw = () =>
-  useMoneyMutation(({ id, body, key }) => apis.memberships.withdraw(id, body, keyOption(key)), {
-    success: 'Знято — заберіть готівку у власника',
-  })
-
-export const useTransferClaim = () =>
-  useMoneyMutation(({ id, body, key }) => apis.memberships.transfer(id, body, keyOption(key)), {
-    success: 'Переказ виконано',
-  })
-
-export const useCountCash = () =>
-  useMoneyMutation(({ body, key }) => apis.business.countCash(body, keyOption(key)), {
-    success: (data) =>
-      data.transactionId ? 'Перерахунок збережено' : 'Перерахунок збігся з обліком',
-  })
-
 // ─── Stats ──────────────────────────────────────────────────────────────────
 
 // Валюта показу — частина ключа, а `keys.summary` лишається префіксом:
@@ -428,8 +243,14 @@ export const useDeleteUser = () =>
         : 'Користувача видалено',
   })
 
+/** Записати людину за іменем — акаунт їй для цього не потрібен. */
+export const useCreatePerson = () =>
+  useMoneyMutation(apis.admin.createPerson, {
+    success: (data) => `${data.displayName} — у списку`,
+  })
+
 export const useAdminUsers = (query = '') =>
-  useQuery({ queryKey: keys.adminUsers(query), queryFn: () => apis.admin.users({ q: query }) })
+  useQuery({ queryKey: keys.adminUsers(query), queryFn: () => apis.admin.users({ q: query, limit: 200 }) })
 
 export const useAdminAdjustments = (id) =>
   useQuery({
@@ -438,7 +259,7 @@ export const useAdminAdjustments = (id) =>
     enabled: !!id,
   })
 
-/** Виписка учасника в адмінці — запит іде лише коли її відкрили. */
+/** Виписка людини в адмінці — запит іде лише коли її відкрили. */
 export const useAdminUserTransactions = (id, enabled) =>
   useQuery({
     queryKey: ['admin', 'users', id, 'transactions'],
@@ -448,12 +269,7 @@ export const useAdminUserTransactions = (id, enabled) =>
 
 export const useAdjustBalance = () =>
   useMoneyMutation(({ id, body, key }) => apis.admin.adjust(id, body, keyOption(key)), {
-    // Якщо людина в бізнесі, гроші не лишаються на гаманці — і сказати про це
-    // треба одразу, інакше «баланс змінено» суперечило б нулю на екрані.
-    success: (data) =>
-      data.swept?.length > 0
-        ? 'Баланс змінено — кошти передано бізнесу учасника'
-        : 'Баланс змінено',
+    success: 'Баланс змінено',
   })
 
 const keyOption = (key) => (key ? { headers: { 'idempotency-key': key } } : undefined)

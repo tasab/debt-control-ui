@@ -2,18 +2,16 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   ArrowLeftRight,
-  Briefcase,
   Coins,
   LogOut,
   Menu,
   Repeat,
-  ShieldCheck,
   User,
+  Users,
   Wallet,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/auth'
-import { useMemberships } from '@/lib/hooks'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,14 +21,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { ThemeToggle } from './ThemeToggle.tsx'
 
 /**
- * Navigation is derived from capabilities (D7), not from a role: a user with
- * both `invest` and `borrow` simply sees both groups, with no special case.
- *
  * Підпис один на всі місця: у бічній панелі на телефоні й у шапці на
  * широкому екрані місця вистачає на повну назву.
  */
@@ -40,31 +34,11 @@ function navFor(user) {
     { to: '/transfer', label: 'Переказ', icon: ArrowLeftRight },
     { to: '/convert', label: 'Обмін', icon: Repeat },
   ]
-  if (user?.capabilities?.includes('borrow')) {
-    items.push({ to: '/business', label: 'Мій бізнес', icon: Briefcase })
-  }
-  // Адмінство — не capability, а окремий прапорець: права на чужі рахунки не
-  // мають підмішуватися до звичайних ролей.
   if (user?.isAdmin) {
-    items.push({ to: '/admin', label: 'Адмін', icon: ShieldCheck })
+    items.push({ to: '/admin', label: 'Люди', icon: Users })
     items.push({ to: '/rates', label: 'Курси', icon: Coins })
   }
   return items
-}
-
-/**
- * Скільки речей чекають саме на цього користувача, по розділах.
- *
- * Без цього запрошення до бізнесу видно лише тому, хто здогадався зайти в
- * «Мої вклади»: сама сторінка нічим про себе не повідомляє, а на вузькому
- * екрані від пункту меню лишається сама іконка.
- */
-function useWaiting() {
-  const memberships = useMemberships()
-  // Запрошення показуються на гаманці — туди ж веде й лічильник.
-  return {
-    '/': (memberships.data ?? []).filter((m) => m.status === 'pending').length,
-  }
 }
 
 const deskLinkClass = ({ isActive }) =>
@@ -78,13 +52,12 @@ const deskLinkClass = ({ isActive }) =>
 export function AppShell() {
   const { user, logout } = useAuth()
   const items = navFor(user)
-  const waiting = useWaiting()
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background text-foreground">
       <header className="pt-safe sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/65">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-          <MobileMenu items={items} waiting={waiting} />
+          <MobileMenu items={items} />
           <NavLink
             to="/"
             className="flex shrink-0 items-center gap-2 text-base font-semibold tracking-tight"
@@ -103,7 +76,6 @@ export function AppShell() {
               підписи там усе одно доводилося ховати. */}
           <nav className="hidden min-w-0 flex-1 gap-1 md:flex">
             {items.map((item) => {
-              const count = waiting[item.to] ?? 0
               return (
                 <NavLink
                   key={item.to}
@@ -115,15 +87,6 @@ export function AppShell() {
                 >
                   <item.icon className="size-4" aria-hidden />
                   <span>{item.label}</span>
-                  {count > 0 && (
-                    <Badge
-                      variant="secondary"
-                      className="h-5 min-w-5 justify-center px-1 text-xs"
-                      aria-label={`${count} чекає на вас`}
-                    >
-                      {count}
-                    </Badge>
-                  )}
                 </NavLink>
               )
             })}
@@ -147,11 +110,6 @@ export function AppShell() {
                     {initial(user?.displayName)}
                   </span>
                   <span className="hidden max-w-32 truncate sm:inline">{user?.displayName}</span>
-                  {user?.rating && (
-                    <Badge variant="secondary" className="hidden sm:inline-flex">
-                      {user.rating.grade}
-                    </Badge>
-                  )}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -194,7 +152,7 @@ export function AppShell() {
  * Панель збоку не коштує нічого, поки закрита, і вміщає скільки завгодно
  * пунктів із повними підписами замість обрізаних.
  */
-function MobileMenu({ items, waiting }) {
+function MobileMenu({ items }) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -218,7 +176,6 @@ function MobileMenu({ items, waiting }) {
         <nav aria-label="Основна навігація">
           <ul className="space-y-1">
             {items.map((item) => {
-              const count = waiting[item.to] ?? 0
               return (
                 <li key={item.to}>
                   <NavLink
@@ -236,15 +193,6 @@ function MobileMenu({ items, waiting }) {
                   >
                     <item.icon className="size-5 shrink-0" aria-hidden />
                     <span className="truncate">{item.label}</span>
-                    {count > 0 && (
-                      <Badge
-                        variant="secondary"
-                        className="ml-auto h-5 min-w-5 justify-center px-1 text-xs"
-                        aria-label={`${count} чекає на вас`}
-                      >
-                        {count}
-                      </Badge>
-                    )}
                   </NavLink>
                 </li>
               )

@@ -36,56 +36,10 @@ export const fx = {
   execute: (body, options) => api.post('/fx/execute', body, options),
 }
 
-export const business = {
-  create: (body) => api.post('/businesses', body),
-  me: () => api.get('/businesses/me'),
-  // `in` — тільки валюта показу; сервер перераховує на льоту й нічого не пише.
-  dashboard: (params) => api.get('/businesses/me/dashboard', params),
-  profile: (id) => api.get(`/businesses/${id}`),
-  setStartingCapital: (body) => api.put('/businesses/me/starting-capital', body),
-  // Правки «Мого капіталу» й відкат останньої з них.
-  startingCapitalHistory: (params) => api.get('/businesses/me/starting-capital/history', params),
-  cancelStartingCapital: (id) => api.post(`/businesses/me/starting-capital/${id}/cancel`, {}),
-  registers: () => api.get('/businesses/me/registers'),
-  createRegister: (body) => api.post('/businesses/me/registers', body),
-  updateRegister: (id, body) => api.patch(`/businesses/me/registers/${id}`, body),
-  deleteRegister: (id) => api.del(`/businesses/me/registers/${id}`),
-  move: (body, options) => api.post('/businesses/me/transfers', body, options),
-  countSheet: () => api.get('/businesses/me/count-sheet'),
-  cashCounts: () => api.get('/businesses/me/cash-counts'),
-  countCash: (body, options) => api.post('/businesses/me/cash-counts', body, options),
-  reverseCashCount: (id) => api.post(`/businesses/me/cash-counts/${id}/reverse`),
-  spend: (body, options) => api.post('/businesses/me/spending', body, options),
-  // Скасування помилкового внеску чи вилучення — зустрічною проводкою.
-  cancelOwnerMove: (id) => api.post(`/businesses/me/owner-moves/${id}/cancel`, {}),
-  monthly: (params) => api.get('/businesses/me/monthly', params),
-  // Прибуток точками: одна на кожне закриття кас і кожну витрату.
-  profitSeries: (params) => api.get('/businesses/me/profit-series', params),
-  history: () => api.get('/businesses/me/history'),
-  // Учасники — сторона власника.
-  members: () => api.get('/businesses/me/members'),
-  invite: (body) => api.post('/businesses/me/members', body),
-  endMembership: (id) => api.del(`/businesses/me/members/${id}`),
-  hideMember: (id) => api.post(`/businesses/me/members/${id}/hide`),
-  adjustMember: (id, body, options) =>
-    api.post(`/businesses/me/members/${id}/adjustments`, body, options),
-  payForMember: (id, body, options) =>
-    api.post(`/businesses/me/members/${id}/paid-by-owner`, body, options),
-  setMemberRate: (id, body) => api.put(`/businesses/me/members/${id}/rate`, body),
-  contributions: () => api.get('/businesses/me/contributions'),
-}
-
-// Учасники — сторона інвестора: свої вклади в чужому бізнесі.
-export const memberships = {
-  list: () => api.get('/memberships'),
-  accept: (id, body) => api.post(`/memberships/${id}/accept`, body),
-  decline: (id) => api.post(`/memberships/${id}/decline`),
-  withdraw: (id, body, options) => api.post(`/memberships/${id}/withdrawals`, body, options),
-  transfer: (id, body, options) => api.post(`/memberships/${id}/transfers`, body, options),
-}
-
 export const admin = {
   users: (params) => api.get('/admin/users', params),
+  // Людина за самим іменем — без пошти й входу.
+  createPerson: (body) => api.post('/admin/users', body),
   adjustments: (id) => api.get(`/admin/users/${id}/adjustments`),
   deleteUser: (id, force) => api.del(`/admin/users/${id}${force ? '?force=true' : ''}`),
   // «Редагування рахунку» — це проведення в журналі, а не UPDATE балансу.

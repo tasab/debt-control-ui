@@ -9,28 +9,14 @@
 /** "100500" = 1005.00 in a currency with exponent 2. */
 export type MoneyString = string
 
-/** Basis points: 1800 = 18%. */
-export type Bps = number
-
 /** ISO-8601 UTC. */
 export type IsoDate = string
-
-export type Capability = 'invest' | 'borrow'
-
-export interface Rating {
-  grade: 'A' | 'B' | 'C' | 'D'
-  score: number
-  factors?: Record<string, { value: number; weight: number }>
-}
 
 export interface Me {
   id: string
   email: string
   displayName: string
-  capabilities: Capability[]
   isAdmin: boolean
-  rating: Rating | null
-  businessId: string | null
 }
 
 export interface Currency {
@@ -65,12 +51,12 @@ export type EntryType =
   | 'internal_in'
   | 'internal_out'
   | 'adjustment'
-  // Рухи боргу бізнесу перед учасником: вони приходять у тій самій стрічці,
-  // бо для людини це ті самі її гроші, просто в справі.
+  // Старі записи з бізнес-частини, якої більше немає, — лише читання.
   | 'contribution_in'
   | 'contribution_out'
   | 'claim_in'
   | 'claim_out'
+  | 'claim_closing'
 
 export interface Counterparty {
   id: string
@@ -84,11 +70,10 @@ export interface TransactionEntry {
   currency: string
   amount: MoneyString
   held: boolean
-  /** Рух стався не в гаманці, а в боргу бізнесу перед людиною. */
+  /** Старий запис: рух стався не в гаманці, а в колишньому вкладі. */
   invested: boolean
   comment: string | null
   counterparty: Counterparty | null
-  relatedLoanId: string | null
   createdAt: IsoDate
 }
 
@@ -111,14 +96,13 @@ export interface UserSearchResult {
   hint: string
 }
 
-/** Учасник у адмінському списку — з усіма валютами, включно з гривнею. */
+/** Людина в адмінському списку — з усіма валютами, включно з гривнею. */
 export interface AdminParticipant {
   id: string
-  email: string
+  /** null — записаний за іменем, без входу. */
+  email: string | null
   displayName: string
-  capabilities: Capability[]
   isAdmin: boolean
-  businessName: string | null
   wallets: Wallet[]
 }
 
@@ -177,213 +161,21 @@ export interface FxQuote {
   expiresAt: IsoDate
 }
 
-export interface Business {
-  id: string
-  name: string
-  description: string | null
-  baseCurrency: string
-  isVerified: boolean
-  createdAt: IsoDate
-  startingCapital?: { amount: MoneyString; currency: string; effectiveFrom: IsoDate } | null
-  ownerName?: string
-  rating?: Rating
-  loansTotal?: number
-  loansClosed?: number
-}
-
-export interface DashboardCurrencyRow {
-  currency: string
-  wallets: MoneyString
-  registers: MoneyString
-  debt: MoneyString
-  walletsBase: MoneyString
-  registersBase: MoneyString
-  debtBase: MoneyString
-}
-
-export interface Dashboard {
-  baseCurrency: string
-  assets: MoneyString
-  liabilities: MoneyString
-  netWorth: MoneyString
-  profit: MoneyString
-  costOfCapitalBps: Bps
-  activeLoanCount: number
-  startingCapital: { amount: MoneyString; currency: string; base: MoneyString } | null
-  byCurrency: DashboardCurrencyRow[]
-  staleCodes: string[]
-}
-
-/** Одна правка «Мого капіталу»; суми — у валюті показу. */
-export interface CapitalEdit {
-  id: string
-  at: IsoDate
-  amount: MoneyString
-  currency: string
-  comment: string | null
-  base: MoneyString
-  /** На скільки зрушився капітал; null — перше значення, його ставили з нуля. */
-  delta: MoneyString | null
-  cancelledAt: IsoDate | null
-  canCancel: boolean
-}
-
-export interface Register {
-  id: string
-  name: string
-  currency: string
-  isActive: boolean
-  balance: MoneyString
-}
-
-export type RequestStatus = 'draft' | 'open' | 'funded' | 'disbursed' | 'expired' | 'cancelled'
-export type RepaymentType = 'bullet' | 'interest_only_flex'
-
-export interface FundingRequest {
-  id: string
-  business: { id: string; name?: string; rating?: Rating }
-  currency: string
-  amountTarget: MoneyString
-  amountFunded: MoneyString
-  /** Progress in basis points — computed server-side; the client never divides. */
-  fundedBps: Bps
-  rateAnnualBps: Bps
-  /** null — безстрокова заявка: дата погашення не вказується. */
-  termDays: number | null
-  repaymentType: RepaymentType
-  minTicket: MoneyString
-  minFillBps: Bps
-  purpose: string | null
-  status: RequestStatus
-  expiresAt: IsoDate
-  createdAt: IsoDate
-  investorCount: number
-}
-
-export interface RequestInvestor {
-  id: string
-  name: string
-  amount: MoneyString
-  createdAt: IsoDate
-  isMe: boolean
-}
-
-export interface FundingRequestDetail extends FundingRequest {
-  investors: RequestInvestor[]
-  myFunding: { id: string; amount: MoneyString } | null
-}
-
-export type LoanStatus = 'disbursed' | 'repaying' | 'closed' | 'overdue' | 'defaulted'
-export type ScheduleStatus = 'due' | 'paid' | 'overdue'
-
-export interface ScheduleRow {
-  id: string
-  seq: number
-  dueAt: IsoDate
-  principalDue: MoneyString
-  interestDue: MoneyString
-  principalPaid: MoneyString
-  interestPaid: MoneyString
-  status: ScheduleStatus
-  paidAt: IsoDate | null
-}
-
-export interface Loan {
-  id: string
-  status: LoanStatus
-  currency: string
-  principal: MoneyString
-  outstandingPrincipal: MoneyString
-  accruedInterest: MoneyString
-  paidInterest: MoneyString
-  interestOutstanding: MoneyString
-  rateAnnualBps: Bps
-  /** Обидва null разом — безстрокова позика (див. lib/term.ts). */
-  termDays: number | null
-  repaymentType: RepaymentType
-  disbursedAt: IsoDate
-  maturesAt: IsoDate | null
-  closedAt: IsoDate | null
-  myShareBps: Bps | null
-  myPrincipalShare: MoneyString | null
-  nextPayment: Pick<ScheduleRow, 'id' | 'dueAt' | 'principalDue' | 'interestDue' | 'status'> | null
-}
-
-export interface LoanDetail extends Loan {
-  business: { id: string; name: string }
-  schedule: ScheduleRow[]
-  investors: Array<{
-    name: string
-    shareBps: Bps
-    principalShare: MoneyString
-    isMe: boolean
-  }>
-}
-
 export interface Summary {
   baseCurrency: string
-  wallets: MoneyString
-  held: MoneyString
-  lent: MoneyString
-  accrued: MoneyString
-  overdue: MoneyString
-  borrowed: MoneyString
   netWorth: MoneyString
 }
 
 export interface BalancePoint {
   date: string
   totalBase: MoneyString
-  kinds: Record<string, MoneyString>
   currencies: Record<string, MoneyString>
-}
-
-export interface Portfolio {
-  baseCurrency: string
-  activePrincipal: MoneyString
-  totalDeployed: MoneyString
-  interestReceived: MoneyString
-  feesPaid: MoneyString
-  principalReturned: MoneyString
-  netInterest: MoneyString
-  weightedRateBps: Bps
-  positionCount: number
-  overdueCount: number
-  defaultedCount: number
-  distribution: Array<{
-    businessId: string
-    name: string
-    amount: MoneyString
-    shareBps: Bps
-  }>
-  concentrationWarning: { businessId: string; name: string; shareBps: Bps } | null
 }
 
 // ─── Request bodies ─────────────────────────────────────────────────────────
 
 export interface TransferBody {
   toUserId: string
-  currency: string
-  amount: MoneyString
-  comment?: string
-}
-
-export interface CreateRequestBody {
-  currency: string
-  amountTarget: MoneyString
-  rateAnnualBps: Bps
-  /** null — безстрокова заявка: строк не передається взагалі. */
-  termDays: number | null
-  repaymentType: RepaymentType
-  minTicket?: MoneyString
-  minFillBps?: Bps
-  purpose?: string
-  expiresAt: IsoDate
-}
-
-export interface MoveFundsBody {
-  from: string
-  to: string
   currency: string
   amount: MoneyString
   comment?: string

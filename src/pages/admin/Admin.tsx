@@ -7,10 +7,11 @@ import {
   Minus,
   Plus,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
   Snowflake,
   Trash2,
+  UserPlus,
+  Users,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -49,13 +50,14 @@ import {
   useAdminAdjustments,
   useAdminUserTransactions,
   useAdminUsers,
+  useCreatePerson,
   useDeleteUser,
   useExponents,
 } from '@/lib/hooks'
 import { withFlag } from '@/lib/currency'
 
 /**
- * Адмінська правка рахунків учасників.
+ * Облік людей: у кого скільки грошей.
  *
  * Баланс не поле, а сума незмінного журналу, тому кожна правка — це звичайне
  * збалансоване проведення проти `external` (як поповнення). Наслідок, який
@@ -83,86 +85,8 @@ const MODES = {
   },
 }
 
-/**
- * Гроші учасника одним рядком на валюту.
- *
- * Для адміна немає різниці, де саме лежить сума — на гаманці чи в боргу
- * бізнесу перед людиною: правиться вона однаково. Тому USD із бізнесу й USD
- * із гаманця більше не стоять двома рядками з однаковим підписом, а складені
- * в одне число.
- *
- * Правка все одно має кудись лягти, і ціль — те місце, де гроші справді
- * лежать: борг бізнесу, якщо він є (туди ж піде й будь-яке поповнення —
- * сервер зметає кошти учасника в бізнес), інакше гаманець. Коли сума
- * розкладена на дві частини, рядок каже про це вголос — інакше «Було» в
- * діалозі не сходилося б із числом у списку.
- */
-const balanceRows = (user) => {
-  const rows = new Map()
-  const row = (currency) => {
-    if (!rows.has(currency)) {
-      rows.set(currency, {
-        key: currency,
-        currency,
-        total: 0n,
-        held: 0n,
-        wallet: 0n,
-        claims: [],
-      })
-    }
-    return rows.get(currency)
-  }
-
-  for (const wallet of user.wallets ?? []) {
-    const item = row(wallet.currency)
-    item.wallet = BigInt(wallet.available)
-    item.held = BigInt(wallet.held)
-    item.total += item.wallet
-  }
-
-  for (const claim of user.invested ?? []) {
-    const item = row(claim.currency)
-    item.claims.push({
-      memberId: claim.memberId,
-      businessName: claim.businessName,
-      amount: BigInt(claim.amount),
-    })
-    item.total += BigInt(claim.amount)
-  }
-
-  return [...rows.values()].map((item) => {
-    // Найбільший борг бізнесу — найімовірніше те саме місце, яке адмін і мав
-    // на увазі; за його відсутності правиться гаманець.
-    const target = [...item.claims].sort((a, b) => (b.amount > a.amount ? 1 : -1))[0]
-    const parts = [
-      { label: 'гаманець', amount: item.wallet },
-      ...item.claims.map((claim) => ({ label: `«${claim.businessName}»`, amount: claim.amount })),
-    ].filter((part) => part.amount !== 0n)
-
-    return {
-      key: item.key,
-      currency: item.currency,
-      available: item.total.toString(),
-      held: item.held.toString(),
-      // Ціль правки — об’єкт того ж вигляду, що й раніше: діалог про склад
-      // рядка нічого не знає й працює з одним рахунком.
-      target: target
-        ? {
-            currency: item.currency,
-            available: target.amount.toString(),
-            held: '0',
-            memberId: target.memberId,
-            businessName: target.businessName,
-          }
-        : {
-            currency: item.currency,
-            available: item.wallet.toString(),
-            held: item.held.toString(),
-          },
-      split: parts.length > 1 ? parts : null,
-    }
-  })
-}
+const balanceRows = (user) =>
+  (user.wallets ?? []).map(({ currency, available, held }) => ({ currency, available, held }))
 
 /**
  * Показувати нулі немає сенсу: у людини активних валют одна-дві, а список
@@ -178,13 +102,13 @@ const visibleRows = (user, shown = []) =>
 export default function Admin() {
   const [search, setSearch] = useState('')
   const users = useAdminUsers(search)
-  // Розгорнутий учасник — один: відкритих карток більше однієї не буває, бо
+  // Розгорнута людина — одна: відкритих карток більше однієї не буває, бо
   // правлять завжди чийсь один рахунок.
   const [openId, setOpenId] = useState(null)
-  // Валюти з нулем, які адмін попросив показати, — по набору на учасника.
+  // Валюти з нулем, які адмін попросив показати, — по набору на людину.
   // Живуть у пам'яті сторінки: це не налаштування, а «зараз мені треба».
   const [shown, setShown] = useState({})
-  // Яку валюту якого учасника зараз редагуємо і якою дією — null, поки діалог
+  // Чию валюту зараз редагуємо і якою дією — null, поки діалог
   // закритий.
   const [editing, setEditing] = useState<{
     user: any
@@ -196,21 +120,31 @@ export default function Admin() {
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="space-y-1">
         <h1 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <ShieldCheck className="size-5 text-primary" aria-hidden />
-          Рахунки учасників
+          <Users className="size-5 text-primary" aria-hidden />
+          Люди
         </h1>
         <p className="text-sm text-muted-foreground">
-          Правка балансу проводиться через журнал: користувач бачить її у своїй виписці, а сума
-          лишається збалансованою. Заморожені кошти редагувати не можна.
+          У кого скільки грошей. Кожна зміна записується в історію людини з датою й причиною.
         </p>
         {/* Курси живуть на своїй сторінці: їх правлять раз на день, а сюди
             заходять щоразу, коли треба знайти чийсь рахунок. */}
-        <Button asChild variant="outline" size="sm" className="mt-1">
-          <Link to="/rates">
-            <Coins className="size-3.5" aria-hidden />
-            Курси валют
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <AddPersonDialog
+            onCreated={(person) => {
+              // Одразу до справи: картка нової людини розгорнута, і гривня в
+              // ній уже є, тож лишається натиснути «Додати».
+              setSearch('')
+              setOpenId(person.id)
+              setShown((current) => ({ ...current, [person.id]: ['UAH'] }))
+            }}
+          />
+          <Button asChild variant="outline" size="sm">
+            <Link to="/rates">
+              <Coins className="size-3.5" aria-hidden />
+              Курси валют
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="relative">
@@ -236,7 +170,7 @@ export default function Admin() {
         />
       )}
 
-      {/* Список учасників — акордеон: на екран їх десятки, і розгорнуті
+      {/* Список людей — акордеон: на екран їх десятки, і розгорнуті
           баланси всіх одразу перетворювали сторінку на кілометр рядків, серед
           яких і треба було шукати потрібний. Коли пошук лишив одного — він
           розгорнутий сам: іншого кандидата все одно немає. */}
@@ -266,23 +200,13 @@ export default function Admin() {
                     />
                     <span className="min-w-0">
                       <CardTitle className="truncate text-base">{user.displayName}</CardTitle>
-                      <CardDescription className="truncate">{user.email}</CardDescription>
+                      <CardDescription className="truncate">{user.email ?? 'без входу'}</CardDescription>
                     </span>
                   </button>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {user.isAdmin && <Badge variant="secondary">адмін</Badge>}
-                    {user.capabilities?.map((capability) => (
-                      <Badge key={capability} variant="outline">
-                        {capability === 'invest' ? 'інвестор' : 'бізнес'}
-                      </Badge>
-                    ))}
-                    {user.businessName && (
-                      <Badge variant="outline" className="max-w-40 truncate">
-                        {user.businessName}
-                      </Badge>
-                    )}
                     <UserHistoryDialog user={user} />
-                  <UserShareDialog user={user} />
+                    <UserShareDialog user={user} />
                     <DeleteUserButton user={user} />
                   </div>
                 </div>
@@ -293,31 +217,13 @@ export default function Admin() {
                   <ul className="divide-y">
                     {visibleRows(user, shown[user.id]).map((row) => (
                       <li
-                        key={row.key}
+                        key={row.currency}
                         className="flex flex-wrap items-center justify-between gap-3 py-2.5"
                       >
-                        <span className="flex min-w-12 flex-col gap-0.5 text-sm">
-                          <CurrencyCode code={row.currency} className="font-mono text-muted-foreground" />
-                          {/* Сума розкладена на кілька місць — рідкість, але тоді
-                          адмін має бачити, з чого вона складена, бо правка
-                          ляже лише в одне з них. */}
-                          {row.split && (
-                            <span className="text-xs text-muted-foreground">
-                              {row.split.map((part, index) => (
-                                <span key={part.label}>
-                                  {index > 0 && ' · '}
-                                  {part.label}{' '}
-                                  <Amount
-                                    value={part.amount.toString()}
-                                    currency={row.currency}
-                                    size="sm"
-                                    showCurrency={false}
-                                  />
-                                </span>
-                              ))}
-                            </span>
-                          )}
-                        </span>
+                        <CurrencyCode
+                          code={row.currency}
+                          className="min-w-12 font-mono text-sm text-muted-foreground"
+                        />
                         <div className="flex flex-1 flex-wrap items-center justify-end gap-x-6 gap-y-1">
                           <Amount value={row.available} currency={row.currency} />
                           {BigInt(row.held) > 0n && (
@@ -336,7 +242,7 @@ export default function Admin() {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => setEditing({ user, wallet: row.target, mode: 'set' })}
+                              onClick={() => setEditing({ user, wallet: row, mode: 'set' })}
                             >
                               <SlidersHorizontal className="size-3.5" aria-hidden />
                               Змінити
@@ -348,7 +254,7 @@ export default function Admin() {
                               size="sm"
                               className="border-success/40 text-success hover:bg-success/10 hover:text-success"
                               onClick={() =>
-                                setEditing({ user, wallet: row.target, mode: 'credit' })
+                                setEditing({ user, wallet: row, mode: 'credit' })
                               }
                             >
                               <Plus className="size-3.5" aria-hidden />
@@ -359,7 +265,7 @@ export default function Admin() {
                               size="sm"
                               className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                               onClick={() =>
-                                setEditing({ user, wallet: row.target, mode: 'debit' })
+                                setEditing({ user, wallet: row, mode: 'debit' })
                               }
                             >
                               <Minus className="size-3.5" aria-hidden />
@@ -392,7 +298,7 @@ export default function Admin() {
 
       {editing && (
         <AdjustDialog
-          key={`${editing.user.id}:${editing.wallet.currency}:${editing.wallet.memberId ?? 'wallet'}:${editing.mode}`}
+          key={`${editing.user.id}:${editing.wallet.currency}:${editing.mode}`}
           user={editing.user}
           wallet={editing.wallet}
           mode={editing.mode}
@@ -400,6 +306,70 @@ export default function Admin() {
         />
       )}
     </div>
+  )
+}
+
+/** Нова людина в обліку: досить імені, реєструватися їй не треба. */
+function AddPersonDialog({ onCreated }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const create = useCreatePerson()
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setError(null)
+    try {
+      const person = await create.mutateAsync({ displayName: name.trim() })
+      setOpen(false)
+      onCreated(person)
+    } catch (err) {
+      setError(err.fields?.displayName ?? err.message)
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        setName('')
+        setError(null)
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button size="sm">
+          <UserPlus className="size-3.5" aria-hidden />
+          Додати людину
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Додати людину</DialogTitle>
+          <DialogDescription>Досить імені — реєструватися людині не треба.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          <div className="space-y-2">
+            <Label htmlFor="person-name">Ім’я</Label>
+            <Input
+              id="person-name"
+              placeholder="Іван Петренко"
+              autoComplete="off"
+              maxLength={80}
+              autoFocus
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <FieldError message={error} />
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={create.isPending || name.trim().length < 2}>
+              {create.isPending ? 'Додаємо…' : 'Додати'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -434,14 +404,14 @@ function AddCurrency({ hidden, onPick }) {
 }
 
 /**
- * Виписка учасника.
+ * Виписка людини.
  *
  * Питання, з яким сюди заходять: звідки в людини ця сума — сама записала,
  * провів адмін, прийшло переказом. Тому це вся стрічка, а не самі лише
  * коригування; вигляд у неї той самий, що й у власній історії користувача.
  *
  * Запит іде лише коли вікно відкрили: інакше сторінка адміна тягнула б
- * виписку кожного учасника одразу після завантаження.
+ * виписку кожного одразу після завантаження.
  */
 function UserHistoryDialog({ user }) {
   const [open, setOpen] = useState(false)
@@ -478,7 +448,7 @@ function UserHistoryDialog({ user }) {
 /**
  * Видалення користувача.
  *
- * Сервер відмовить, якщо за людиною лишилися гроші чи бізнес, — і тут це
+ * Сервер відмовить, якщо за людиною лишилися гроші, — і тут це
  * сказано наперед, щоб вікно не пропонувало того, чого не станеться.
  */
 function DeleteUserButton({ user }) {
@@ -489,16 +459,11 @@ function DeleteUserButton({ user }) {
   const money = (amount, currency) =>
     `${formatAmount(amount, { exponent: exponents[currency] ?? 2 })} ${withFlag(currency)}`
 
-  // Усе, що зникне разом із людиною: вільні кошти на гаманці й те, що бізнес
-  // їй винен. Модалка називає це поіменно — списувати гроші наосліп не можна.
-  const losses = [
-    ...(user.wallets ?? [])
-      .filter((wallet) => wallet.available !== '0')
-      .map((wallet) => `${money(wallet.available, wallet.currency)} з гаманця`),
-    ...(user.invested ?? []).map(
-      (row) => `${money(row.amount, row.currency)} у «${row.businessName}»`,
-    ),
-  ]
+  // Усе, що зникне разом із людиною. Модалка називає це поіменно — списувати
+  // гроші наосліп не можна.
+  const losses = (user.wallets ?? [])
+    .filter((wallet) => wallet.available !== '0')
+    .map((wallet) => money(wallet.available, wallet.currency))
 
   return (
     <Button
@@ -508,21 +473,11 @@ function DeleteUserButton({ user }) {
       aria-label={`Видалити ${user.displayName}`}
       disabled={remove.isPending}
       onClick={async () => {
-        if (user.businessName) {
-          await confirm({
-            title: `«${user.displayName}» не можна видалити`,
-            description: `У користувача є бізнес «${user.businessName}» — з касами, учасниками й боргами перед ними. Спершу розберіться з бізнесом.`,
-            confirmLabel: 'Зрозуміло',
-            cancelLabel: 'Закрити',
-          })
-          return
-        }
-
         const ok = await confirm({
           title: `Видалити «${user.displayName}»?`,
           description:
             losses.length > 0
-              ? `Буде списано: ${losses.join(', ')}. Гроші з гаманця вийдуть із системи, борг бізнесу перед ним стане його виторгом. Скасувати це можна лише вручну через журнал.`
+              ? `Буде списано: ${losses.join(', ')}. Скасувати це можна лише вручну через журнал.`
               : 'Людина зникне зі списків і не зможе увійти, активні сесії обірвуться. Проводки в журналі залишаться.',
           confirmLabel: losses.length > 0 ? 'Списати й видалити' : 'Видалити',
           destructive: true,
@@ -536,12 +491,11 @@ function DeleteUserButton({ user }) {
 }
 
 /**
- * Правка балансу — гаманця або боргу бізнесу перед учасником.
+ * Правка балансу людини.
  *
  * Дію задає кнопка, якою вікно відкрили: «Змінити» каже «має бути стільки»,
  * «Додати» й «Зняти» — «на стільки більше чи менше». Вибирати її ще раз
- * усередині нема з чого. Що саме правиться, вирішує ціль; знак і рахунок —
- * деталі журналу, і сюди вони не протікають.
+ * усередині нема з чого.
  */
 function AdjustDialog({ user, wallet, mode, onClose }) {
   const adjust = useAdjustBalance()
@@ -552,7 +506,6 @@ function AdjustDialog({ user, wallet, mode, onClose }) {
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
 
-  const isClaim = Boolean(wallet.memberId)
   const before = BigInt(wallet.available)
   const entered = amount ? BigInt(amount) : 0n
   const after = !amount
@@ -576,7 +529,6 @@ function AdjustDialog({ user, wallet, mode, onClose }) {
           mode,
           amount: amount || '0',
           comment,
-          ...(isClaim ? { memberId: wallet.memberId } : {}),
         },
         key: crypto.randomUUID(),
       })
@@ -595,22 +547,10 @@ function AdjustDialog({ user, wallet, mode, onClose }) {
             {MODES[mode].title}
             <span className="ml-2 font-normal text-muted-foreground">
               {user.displayName} · <CurrencyCode code={wallet.currency} />
-              {isClaim && ' у бізнесі'}
             </span>
           </DialogTitle>
           <DialogDescription>
-            {isClaim ? (
-              <>
-                «{wallet.businessName}» винен{' '}
-                <Amount value={wallet.available} currency={wallet.currency} size="sm" />. Правка
-                змінює саме борг, каси не рухаються.
-              </>
-            ) : (
-              <>
-                Доступний баланс:{' '}
-                <Amount value={wallet.available} currency={wallet.currency} size="sm" />
-              </>
-            )}
+            Зараз: <Amount value={wallet.available} currency={wallet.currency} size="sm" />
           </DialogDescription>
         </DialogHeader>
 
@@ -633,12 +573,12 @@ function AdjustDialog({ user, wallet, mode, onClose }) {
             <Textarea
               id="adjust-comment"
               rows={2}
-              placeholder="Компенсація за помилковий переказ №…"
+              placeholder="Позичив до зарплати"
               value={comment}
               onChange={(event) => setComment(event.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              Потрапляє в журнал аудиту і в коментар до операції — її побачить і користувач.
+              Залишиться в історії — її побачить і сама людина.
             </p>
           </div>
 

@@ -113,7 +113,7 @@ function RateRow({ rate }) {
 /**
  * Окрема сторінка курсів.
  *
- * Курси — не частина роботи з рахунками учасників: їх правлять раз на день і
+ * Курси — не частина роботи з рахунками людей: їх правлять раз на день і
  * не тоді, коли шукають чийсь баланс. Поки вони стояли першим блоком в
  * адмінці, кожен вхід туди починався з прокрутки повз таблицю, яка цього разу
  * не потрібна.
@@ -124,7 +124,7 @@ export default function RatesPage() {
       <Button asChild variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
         <Link to="/admin">
           <ArrowLeft className="size-4" aria-hidden />
-          Рахунки учасників
+          Люди
         </Link>
       </Button>
       <Rates />

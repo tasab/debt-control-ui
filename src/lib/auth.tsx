@@ -64,7 +64,6 @@ export function AuthProvider({ children }) {
     user: user ?? null,
     isLoading,
     isAuthenticated: !!user,
-    can: (capability) => !!user?.capabilities?.includes(capability),
     login,
     register,
     logout,
@@ -79,10 +78,7 @@ export function useAuth() {
   return context
 }
 
-/** Investors land on the marketplace, borrowers on their dashboard. */
+/** Адмін веде облік людей, тож одразу потрапляє туди; решта — на свій гаманець. */
 export function landingFor(user) {
-  if (user?.capabilities?.includes('borrow')) return '/business'
-  // Гаманець — головна для вкладника: там і вільні кошти, і вклади, і
-  // запрошення до бізнесу. Він же корінь додатка.
-  return '/'
+  return user?.isAdmin ? '/admin' : '/'
 }

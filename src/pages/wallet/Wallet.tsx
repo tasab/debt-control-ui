@@ -11,7 +11,6 @@ import { useSummary, useWallets } from '@/lib/hooks'
 import { isZero } from '@/lib/money'
 import { ShareBalanceDialog } from './ShareBalance.tsx'
 import { TopUpDialog } from './TopUp.tsx'
-import { Investments, PendingInvites } from './Investments.tsx'
 import { TransactionList } from './TransactionList.tsx'
 import { CurrencyCode } from '@/components/money/Flag'
 import { CurrencySelect } from '@/components/money/CurrencySelect'
@@ -45,14 +44,10 @@ export default function Wallet() {
       {/* Заголовка «Гаманець» тут навмисно немає: на телефоні розділ уже
           названий підсвіченою вкладкою внизу, і повторювати його рядком —
           означає віддати перший екран напису замість суми. */}
-      <PendingInvites />
-
       {summary.isLoading && !summary.data && <HeroSkeleton />}
       {summary.data && <Hero summary={summary.data} onCurrencyChange={setCurrency} />}
 
       <QuickActions />
-
-      <Investments />
 
       {wallets.isLoading && <CardsSkeleton />}
       {wallets.isError && <ErrorState error={wallets.error} onRetry={wallets.refetch} />}
@@ -68,25 +63,15 @@ export default function Wallet() {
 /**
  * Перший екран — одна цифра.
  *
- * Питання, з яким сюди заходять, завжди одне: скільки в мене всього. Тому
- * чиста вартість подана суцільною плашкою на всю ширину, а розклад по
- * статтях їде під нею стрічкою — на телефоні п’ять підписів у ряд інакше
- * ламаються в три рядки дрібного тексту, який ніхто не читає.
+ * Питання, з яким сюди заходять, завжди одне: скільки в мене всього. Розклад
+ * по валютах стоїть нижче, у «Рахунках».
  */
 function Hero({ summary, onCurrencyChange }) {
-  const items = [
-    { label: 'На гаманцях', value: summary.wallets },
-    { label: 'Заморожено', value: summary.held },
-    { label: 'У позиках', value: summary.lent },
-    { label: 'Нараховано %', value: summary.accrued },
-    { label: 'Заборгованість', value: summary.borrowed },
-  ].filter((item) => !isZero(item.value))
-
   return (
     <section className="overflow-hidden rounded-2xl border bg-card shadow-sm">
       <div className="bg-primary/8 px-5 py-6">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-sm text-muted-foreground">Чиста вартість</p>
+          <p className="text-sm text-muted-foreground">Усього</p>
           <div className="flex items-center gap-2">
             {/* Перемикач валюти — біля самого числа, яке він перераховує. */}
             <CurrencySelect
@@ -109,21 +94,6 @@ function Hero({ summary, onCurrencyChange }) {
           />
         </p>
       </div>
-
-      {items.length > 0 && (
-        <ul className="no-scrollbar snap-row flex gap-6 overflow-x-auto overscroll-x-contain px-5 py-4">
-          {items.map((item) => (
-            <li key={item.label} className="shrink-0">
-              <p className="text-xs text-muted-foreground">{item.label}</p>
-              <Amount
-                value={item.value}
-                currency={summary.baseCurrency}
-                className="text-base font-medium"
-              />
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   )
 }

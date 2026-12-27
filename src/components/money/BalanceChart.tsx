@@ -3,7 +3,6 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
-  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -24,14 +23,14 @@ export const RANGES = {
 }
 
 /**
- * Динаміка портфеля за період.
+ * Динаміка балансу за період.
  *
  * Дані рахуються з журналу проводок, а не зі щоденних знімків, тож графік є
  * від першого руху коштів — навіть за той час, коли додатком ще не
  * користувалися щодня. Дні без проводок повторюють попередній залишок: баланс
  * не змінюється сам по собі.
  */
-export function BalanceChart({ title = 'Динаміка портфеля', defaultRange = '30' }) {
+export function BalanceChart({ title = 'Динаміка балансу', defaultRange = '30' }) {
   const [range, setRange] = useState(defaultRange)
   const summary = useSummary()
   const currency = summary.data?.baseCurrency ?? 'UAH'
@@ -48,7 +47,7 @@ export function BalanceChart({ title = 'Динаміка портфеля', defa
         <div>
           <CardTitle className="text-base">{title}</CardTitle>
           <CardDescription>
-            Гаманець і вкладене в <CurrencyCode code={currency} /> за поточним курсом.
+            Усі кошти в <CurrencyCode code={currency} /> за поточним курсом.
           </CardDescription>
         </div>
         {/* Перемикач періоду на телефоні розтягується на всю ширину: три
@@ -91,8 +90,6 @@ function Chart({ query, currency }) {
   const data = points.map((point) => ({
     date: point.date,
     total: Number(point.totalBase) / 100,
-    wallet: Number(point.kinds.wallet ?? 0) / 100,
-    invested: Number(point.kinds.invested ?? 0) / 100,
   }))
 
   const money = (value) =>
@@ -141,9 +138,6 @@ function Chart({ query, currency }) {
               fontSize: 12,
             }}
           />
-          <Legend iconType="plainline" wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
-          {/* Разом — заливкою, дві складові — лініями поверх: видно і підсумок,
-              і за рахунок чого саме він рухався. */}
           <Area
             type="monotone"
             dataKey="total"
@@ -151,23 +145,6 @@ function Chart({ query, currency }) {
             stroke="var(--color-primary)"
             fill="url(#fill-total)"
             strokeWidth={2}
-          />
-          <Area
-            type="monotone"
-            dataKey="invested"
-            name="Вкладено"
-            stroke="var(--color-success)"
-            fill="none"
-            strokeWidth={1.5}
-          />
-          <Area
-            type="monotone"
-            dataKey="wallet"
-            name="Гаманець"
-            stroke="var(--color-muted-foreground)"
-            fill="none"
-            strokeWidth={1.5}
-            strokeDasharray="4 3"
           />
         </AreaChart>
       </ResponsiveContainer>
